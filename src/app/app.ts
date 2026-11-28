@@ -39,11 +39,13 @@ const sampleAds: VehicleAd[] = [
 @Component({
   imports: [FormsModule],
   selector: 'app-root',
+  host: { '[attr.data-theme]': 'theme()' },
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
 export class App {
   protected readonly currentYear = new Date().getFullYear();
+  protected readonly theme = signal<'light' | 'dark'>('light');
   protected readonly ads = signal<VehicleAd[]>(this.loadAds());
   protected readonly query = signal('');
   protected readonly typeFilter = signal('All vehicles');
@@ -95,6 +97,10 @@ export class App {
       (error) => this.locationStatus.set(error.code === error.PERMISSION_DENIED ? 'denied' : 'error'),
       { enableHighAccuracy: false, maximumAge: 300_000, timeout: 12_000 },
     );
+  }
+
+  protected toggleTheme(): void {
+    this.theme.update((theme) => theme === 'light' ? 'dark' : 'light');
   }
 
   protected distanceLabel(ad: VehicleAd): string {

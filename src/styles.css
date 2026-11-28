@@ -155,6 +155,69 @@ h1, h2, h3, p { margin-top: 0; }
 .location-empty h3 { margin-bottom: 6px; font-size: 18px; }
 .location-empty p { margin-bottom: 17px; color: #858980; font-size: 12px; }
 .distance-away { margin-left: auto; color: #95988f; font-size: 9px; white-space: nowrap; }
+.theme-toggle { display: inline-flex; align-items: center; gap: 7px; padding: 9px 12px; border: 1px solid #e1e2dc; border-radius: 999px; background: transparent; color: #454943; font-size: 11px; font-weight: 650; }
+.theme-toggle > span:first-child { font-size: 14px; }
+
+app-root[data-theme='dark'] { color-scheme: dark; color: #e8e9e5; background: #171a18; }
+app-root[data-theme='dark'] .site-header,
+app-root[data-theme='dark'] .site-footer { background: #202421; border-color: #343a35; }
+app-root[data-theme='dark'] .hero-section { background: #252a26; }
+app-root[data-theme='dark'] .listing-section { background: #171a18; }
+app-root[data-theme='dark'] .brand,
+app-root[data-theme='dark'] .header-nav > a,
+app-root[data-theme='dark'] .footer-inner > a:last-child,
+app-root[data-theme='dark'] .hero-copy h1,
+app-root[data-theme='dark'] .section-heading h2,
+app-root[data-theme='dark'] .results-row strong,
+app-root[data-theme='dark'] .vehicle-title-row h3,
+app-root[data-theme='dark'] .phone-number,
+app-root[data-theme='dark'] .empty-state h3,
+app-root[data-theme='dark'] .location-empty h3,
+app-root[data-theme='dark'] .distance-heading p,
+app-root[data-theme='dark'] .distance-heading strong,
+app-root[data-theme='dark'] .ad-modal h2 { color: #e8e9e5; }
+app-root[data-theme='dark'] .brand-light,
+app-root[data-theme='dark'] .hero-copy > p,
+app-root[data-theme='dark'] .hero-note,
+app-root[data-theme='dark'] .section-subtitle,
+app-root[data-theme='dark'] .results-row p,
+app-root[data-theme='dark'] .direct-note,
+app-root[data-theme='dark'] .vehicle-make,
+app-root[data-theme='dark'] .vehicle-location,
+app-root[data-theme='dark'] .empty-state p,
+app-root[data-theme='dark'] .location-empty p,
+app-root[data-theme='dark'] .distance-heading strong small,
+app-root[data-theme='dark'] .modal-intro,
+app-root[data-theme='dark'] .field-hint,
+app-root[data-theme='dark'] .privacy-note { color: #a9afa8; }
+app-root[data-theme='dark'] .theme-toggle { border-color: #505851; color: #e8e9e5; }
+app-root[data-theme='dark'] .search-panel,
+app-root[data-theme='dark'] .distance-panel,
+app-root[data-theme='dark'] .vehicle-card,
+app-root[data-theme='dark'] .image-caption,
+app-root[data-theme='dark'] .ad-modal { border-color: #343a35; background: #222723; }
+app-root[data-theme='dark'] .search-field input,
+app-root[data-theme='dark'] .filter-field select,
+app-root[data-theme='dark'] .form-control,
+app-root[data-theme='dark'] .form-select { background-color: #191d1a; color: #e8e9e5; }
+app-root[data-theme='dark'] .search-field input::placeholder { color: #929991; }
+app-root[data-theme='dark'] .filter-field,
+app-root[data-theme='dark'] .card-divider { border-color: #343a35; }
+app-root[data-theme='dark'] .card-divider { background: #343a35; }
+app-root[data-theme='dark'] .location-status { border-color: #354638; background: #232d25; color: #bdcfbd; }
+app-root[data-theme='dark'] .location-warning { border-color: #574139; background: #302622; color: #e2b9a9; }
+app-root[data-theme='dark'] .post-notice { border-color: #547356; background: #232d25; color: #bdcfbd; }
+app-root[data-theme='dark'] .location-empty { border-color: #51403a; background: #29231f; }
+app-root[data-theme='dark'] .empty-state { border-color: #454b44; }
+app-root[data-theme='dark'] .empty-icon,
+app-root[data-theme='dark'] .disabled-call { background: #303630; color: #c1c6be; }
+app-root[data-theme='dark'] .image-caption { background: #f4f3ed; color: #20221f; }
+app-root[data-theme='dark'] .image-caption small { color: #777d75; }
+app-root[data-theme='dark'] .hero-actions .btn-outline-dark { border-color: #8b928a; color: #f1f2ed; }
+app-root[data-theme='dark'] .ad-modal .form-row { color: #d3d7d0; }
+app-root[data-theme='dark'] .form-control,
+app-root[data-theme='dark'] .form-select { border-color: #454d46; }
+app-root[data-theme='dark'] .modal-close { color: #c1c6be; }
 
 @media (max-width: 800px) {
   .hero-content { grid-template-columns: 1fr 1fr; gap: 25px; }

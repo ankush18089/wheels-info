@@ -6,6 +6,10 @@
     </a>
     <nav class="header-nav" aria-label="Main navigation">
       <a href="#listings">Browse vehicles</a>
+      <button class="theme-toggle" type="button" (click)="toggleTheme()" [attr.aria-pressed]="theme() === 'dark'" [attr.aria-label]="theme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'">
+        <span aria-hidden="true">{{ theme() === 'dark' ? '☀' : '☾' }}</span>
+        <span>{{ theme() === 'dark' ? 'Light mode' : 'Dark mode' }}</span>
+      </button>
       <button class="btn btn-dark post-button" type="button" (click)="openForm()" [disabled]="locationStatus() !== 'granted'" title="Allow location access to post an ad">Post an ad <span aria-hidden="true">↗</span></button>
     </nav>
   </div>
