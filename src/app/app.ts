@@ -1,40 +1,17 @@
-import { computed, signal } from '@angular/core';
+import { inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Component } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { combineLatest, of } from 'rxjs';
+import { catchError, debounceTime, switchMap } from 'rxjs/operators';
+import { NewVehicleAd, VehicleAd, VehicleType } from './models/vehicle-ad';
+import { VehicleAdService } from './services/vehicle-ad.service';
 
-type VehicleType = 'Car' | 'Bike' | 'Scooter' | 'Other';
-
-interface VehicleAd {
-  id: string;
-  type: VehicleType;
-  make: string;
-  model: string;
-  year: number;
-  address: string;
-  phone: string;
-  image: string;
-  latitude: number;
-  longitude: number;
-  sample?: boolean;
+interface Toast {
+  id: number;
+  type: 'success' | 'error';
+  message: string;
 }
-
-const sampleAds: VehicleAd[] = [
-  {
-    id: 'sample-1', type: 'Car', make: 'Hyundai', model: 'Creta', year: 2023,
-    address: 'Indiranagar, Bengaluru', phone: '00000 00000', latitude: 12.9716, longitude: 77.5946,
-    image: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1000&q=85', sample: true,
-  },
-  {
-    id: 'sample-2', type: 'Bike', make: 'Royal Enfield', model: 'Classic 350', year: 2022,
-    address: 'Koregaon Park, Pune', phone: '00000 00000', latitude: 18.5204, longitude: 73.8567,
-    image: 'https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=1000&q=85', sample: true,
-  },
-  {
-    id: 'sample-3', type: 'Car', make: 'Honda', model: 'City', year: 2021,
-    address: 'Salt Lake, Kolkata', phone: '00000 00000', latitude: 22.5726, longitude: 88.3639,
-    image: 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1000&q=85', sample: true,
-  },
-];
 
 @Component({
   imports: [FormsModule],
@@ -44,9 +21,10 @@ const sampleAds: VehicleAd[] = [
   templateUrl: './app.html',
 })
 export class App {
+  private readonly vehicleAdService = inject(VehicleAdService);
+
   protected readonly currentYear = new Date().getFullYear();
   protected readonly theme = signal<'light' | 'dark'>('light');
-  protected readonly ads = signal<VehicleAd[]>(this.loadAds());
   protected readonly query = signal('');
   protected readonly typeFilter = signal('All vehicles');
   protected readonly distanceKm = signal(25);
@@ -54,18 +32,11 @@ export class App {
   protected readonly currentLocation = signal<{ latitude: number; longitude: number } | null>(null);
   protected readonly showForm = signal(false);
   protected readonly formError = signal('');
-  protected readonly postingNotice = signal('');
-  protected readonly filteredAds = computed(() => {
-    const query = this.query().trim().toLowerCase();
-    const location = this.currentLocation();
-    if (!location || this.locationStatus() !== 'granted') return [];
-    return this.ads().filter((ad) => {
-      const matchesType = this.typeFilter() === 'All vehicles' || ad.type === this.typeFilter();
-      const searchable = `${ad.make} ${ad.model} ${ad.address} ${ad.type}`.toLowerCase();
-      const nearby = this.distanceTo(ad, location) <= this.distanceKm();
-      return matchesType && searchable.includes(query) && nearby;
-    }).sort((a, b) => this.distanceTo(a, location) - this.distanceTo(b, location));
-  });
+  protected readonly postingAd = signal(false);
+  protected readonly filteredAds = signal<VehicleAd[]>([]);
+  protected readonly loadingListings = signal(false);
+  protected readonly toasts = signal<Toast[]>([]);
+  private toastSequence = 0;
 
   protected draft = {
     type: 'Car' as VehicleType,
@@ -79,6 +50,40 @@ export class App {
 
   constructor() {
     this.requestLocation();
+
+    combineLatest([
+      toObservable(this.currentLocation),
+      toObservable(this.locationStatus),
+      toObservable(this.typeFilter),
+      toObservable(this.distanceKm),
+      toObservable(this.query),
+    ]).pipe(
+      debounceTime(300),
+      switchMap(([location, status, type, distanceKm, query]) => {
+        if (status !== 'granted' || !location) {
+          return of<VehicleAd[]>([]);
+        }
+        this.loadingListings.set(true);
+        return this.vehicleAdService
+          .getListings({
+            latitude: location.latitude,
+            longitude: location.longitude,
+            distanceKm,
+            type: type === 'All vehicles' ? undefined : (type as VehicleType),
+            query: query.trim() || undefined,
+          })
+          .pipe(
+            catchError(() => {
+              this.showToast('error', 'Could not load nearby vehicles. Please try again.');
+              return of<VehicleAd[]>([]);
+            }),
+          );
+      }),
+      takeUntilDestroyed(),
+    ).subscribe((ads) => {
+      this.filteredAds.set(ads);
+      this.loadingListings.set(false);
+    });
   }
 
   protected requestLocation(): void {
@@ -97,6 +102,20 @@ export class App {
       (error) => this.locationStatus.set(error.code === error.PERMISSION_DENIED ? 'denied' : 'error'),
       { enableHighAccuracy: false, maximumAge: 300_000, timeout: 12_000 },
     );
+  }
+
+  /** Retries the location/listings request if it hasn't succeeded yet, so "Explore vehicles" doesn't just scroll to an empty section. */
+  protected exploreVehicles(): void {
+    if (this.locationStatus() !== 'granted') {
+      this.requestLocation();
+    }
+  }
+
+  /** Clears the search, type and distance filters so every nearby listing (within the max radius) is shown. */
+  protected showAllListings(): void {
+    this.query.set('');
+    this.typeFilter.set('All vehicles');
+    this.distanceKm.set(200);
   }
 
   protected toggleTheme(): void {
@@ -118,17 +137,7 @@ export class App {
     return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   }
 
-  private loadAds(): VehicleAd[] {
-    try {
-      const saved = localStorage.getItem('wheels-info-ads');
-      return saved ? JSON.parse(saved) as VehicleAd[] : sampleAds;
-    } catch {
-      return sampleAds;
-    }
-  }
-
   protected openForm(): void {
-    if (this.locationStatus() !== 'granted' || !this.currentLocation()) return;
     this.formError.set('');
     this.showForm.set(true);
   }
@@ -158,37 +167,49 @@ export class App {
   }
 
   protected postAd(): void {
-    if (!this.draft.image) {
-      this.formError.set('Add a photo of your vehicle to continue.');
-      return;
-    }
     const phone = this.draft.phone.trim();
     const digits = phone.replace(/\D/g, '');
     if (digits.length < 10 || digits.length > 15) {
       this.formError.set('Enter a valid mobile number (10 to 15 digits).');
       return;
     }
+    const location = this.currentLocation();
 
-    const ad: VehicleAd = {
+    const ad: NewVehicleAd = {
       ...this.draft,
-      id: crypto.randomUUID(),
       phone,
       make: this.draft.make.trim(),
       model: this.draft.model.trim(),
       address: this.draft.address.trim(),
-      latitude: this.currentLocation()!.latitude,
-      longitude: this.currentLocation()!.longitude,
+      image: this.draft.image || undefined,
+      ...(location ? { latitude: location.latitude, longitude: location.longitude } : {}),
     };
-    const next = [ad, ...this.ads().filter((item) => !item.sample)];
-    this.ads.set(next);
-    this.postingNotice.set('Your ad is now shown in this browser. Renters can see your number here.');
-    try {
-      localStorage.setItem('wheels-info-ads', JSON.stringify(next));
-    } catch {
-      this.postingNotice.set('Your ad is visible for this visit, but could not be saved on this device.');
-    }
-    this.showForm.set(false);
-    this.draft = { type: 'Car', make: '', model: '', year: new Date().getFullYear(), address: '', phone: '', image: '' };
-    document.querySelector('#listings')?.scrollIntoView({ behavior: 'smooth' });
+
+    this.formError.set('');
+    this.postingAd.set(true);
+    this.vehicleAdService.postAd(ad).subscribe({
+      next: (created) => {
+        this.filteredAds.update((ads) => [created, ...ads]);
+        this.postingAd.set(false);
+        this.showToast('success', 'Your ad has been published. Renters can see your number here.');
+        this.showForm.set(false);
+        this.draft = { type: 'Car', make: '', model: '', year: new Date().getFullYear(), address: '', phone: '', image: '' };
+        document.querySelector('#listings')?.scrollIntoView({ behavior: 'smooth' });
+      },
+      error: () => {
+        this.postingAd.set(false);
+        this.showToast('error', 'Could not publish your ad. Please try again.');
+      },
+    });
+  }
+
+  private showToast(type: Toast['type'], message: string): void {
+    const id = ++this.toastSequence;
+    this.toasts.update((toasts) => [...toasts, { id, type, message }]);
+    setTimeout(() => this.dismissToast(id), 5000);
+  }
+
+  protected dismissToast(id: number): void {
+    this.toasts.update((toasts) => toasts.filter((toast) => toast.id !== id));
   }
 }
